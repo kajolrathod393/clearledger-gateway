@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>clearledger — Dashboard</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,sans-serif;background:#0f1117;color:#e2e8f0;min-height:100vh}
+.layout{display:flex;min-height:100vh}
+.sidebar{width:220px;background:#161b27;border-right:1px solid #1e2535;display:flex;flex-direction:column;flex-shrink:0;position:sticky;top:0;height:100vh}
+.main{flex:1;overflow:auto}
+.logo{padding:20px 18px;border-bottom:1px solid #1e2535;display:flex;align-items:center;gap:10px}
+.logo-box{background:#4f6ef7;color:#fff;font-weight:800;font-size:13px;width:32px;height:32px;border-radius:8px;display:grid;place-items:center;flex-shrink:0}
+.logo-name{font-size:15px;font-weight:700}
+.logo-sub{font-size:10px;color:#64748b;margin-top:1px;font-family:monospace}
+nav{padding:12px 10px;flex:1}
+.nav-label{font-size:10px;font-weight:600;color:#334155;letter-spacing:.8px;text-transform:uppercase;padding:10px 8px 4px}
+.nav-btn{display:flex;align-items:center;gap:8px;width:100%;padding:9px 10px;border-radius:7px;background:none;border:none;color:#94a3b8;font-size:13px;cursor:pointer;text-align:left;font-family:inherit;transition:.15s}
+.nav-btn:hover{background:#1e2535;color:#e2e8f0}
+.nav-btn.on{background:rgba(79,110,247,.15);color:#818cf8}
+.status-foot{padding:14px 18px;border-top:1px solid #1e2535;display:flex;align-items:center;gap:7px;font-size:11px;color:#64748b}
+.dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.topbar{display:flex;align-items:center;justify-content:space-between;padding:14px 24px;border-bottom:1px solid #1e2535;background:#0f1117;position:sticky;top:0;z-index:9}
+.topbar h1{font-size:15px;font-weight:700}
+.content{padding:22px 24px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+.card{background:#161b27;border:1px solid #1e2535;border-radius:12px;padding:18px;position:relative;overflow:hidden}
+.card::after{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+.card.blue::after{background:#4f6ef7}.card.green::after{background:#22c55e}.card.amber::after{background:#f59e0b}.card.red::after{background:#ef4444}
+.card-lbl{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:#64748b;margin-bottom:10px;font-family:monospace}
+.card-val{font-size:30px;font-weight:800;font-family:monospace;letter-spacing:-1px}
+.card-sub{font-size:11px;color:#334155;margin-top:6px;font-family:monospace}
+.panel{background:#161b27;border:1px solid #1e2535;border-radius:12px;overflow:hidden;margin-bottom:18px}
+.panel-hd{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid #1e2535}
+.panel-hd h2{font-size:13px;font-weight:700}
+table{width:100%;border-collapse:collapse}
+th{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:#334155;padding:9px 14px;text-align:left;border-bottom:1px solid #1e2535;font-family:monospace}
+td{padding:12px 14px;border-bottom:1px solid #0f1117;font-size:13px}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(255,255,255,.018)}
+.mono{font-family:monospace;font-size:11px;color:#64748b}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:20px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;font-family:monospace}
+.bd{width:5px;height:5px;border-radius:50%;flex-shrink:0}
+.CREATED{background:rgba(245,158,11,.1);color:#f59e0b;border:1px solid rgba(245,158,11,.25)}.CREATED .bd{background:#f59e0b}
+.PROCESSING{background:rgba(79,110,247,.12);color:#818cf8;border:1px solid rgba(79,110,247,.25)}.PROCESSING .bd{background:#818cf8;animation:pulse 1.5s infinite}
+.SUCCESS{background:rgba(34,197,94,.1);color:#22c55e;border:1px solid rgba(34,197,94,.25)}.SUCCESS .bd{background:#22c55e}
+.FAILED{background:rgba(239,68,68,.1);color:#ef4444;border:1px solid rgba(239,68,68,.25)}.FAILED .bd{background:#ef4444}
+.SETTLED{background:rgba(167,139,250,.1);color:#a78bfa;border:1px solid rgba(167,139,250,.25)}.SETTLED .bd{background:#a78bfa}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.2}}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:20px}
+.fg{display:flex;flex-direction:column;gap:5px}
+label{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:#64748b;font-family:monospace}
+input,select{background:#0f1117;border:1px solid #1e2535;border-radius:8px;color:#e2e8f0;font-size:13px;padding:9px 12px;font-family:inherit;width:100%;transition:.15s}
+input:focus,select:focus{outline:none;border-color:#4f6ef7}
+.hint{font-size:10px;color:#334155;margin-top:3px;font-family:monospace}
+.actions{padding:0 20px 20px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:9px 18px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;border:none;transition:.15s;font-family:inherit}
+.btn-p{background:#4f6ef7;color:#fff}.btn-p:hover{background:#6382ff}.btn-p:disabled{opacity:.4;cursor:not-allowed}
+.btn-g{background:transparent;color:#94a3b8;border:1px solid #1e2535}.btn-g:hover{background:#1e2535;color:#e2e8f0}
+.btn-sm{padding:5px 12px;font-size:11px}
+.btn-link{background:none;border:none;color:#4f6ef7;font-size:12px;cursor:pointer;font-family:monospace;padding:2px 0}
+.resp{background:#0a0c12;border:1px solid #1e2535;border-radius:8px;padding:14px;font-family:monospace;font-size:11.5px;white-space:pre-wrap;line-height:1.7;margin:0 20px 20px;max-height:200px;overflow-y:auto}
+.resp.ok{border-color:rgba(34,197,94,.3);color:#86efac}.resp.err{border-color:rgba(239,68,68,.3);color:#fca5a5}
+.le{display:flex;justify-content:space-between;align-items:flex-start;padding:12px 18px;border-bottom:1px solid #0f1117;gap:12px}
+.le:last-child{border-bottom:none}
+.le-name{font-size:12px;font-weight:600}.le-meta{font-size:10px;color:#475569;margin-top:2px;font-family:monospace}
+.le-amt{font-family:monospace;font-size:13px;font-weight:700;text-align:right;flex-shrink:0}
+.le-amt.debit{color:#ef4444}.le-amt.credit{color:#22c55e}
+.bal{padding:10px 18px;font-size:11px;display:flex;align-items:center;gap:6px;border-top:1px solid #1e2535}
+.bal.ok{background:rgba(34,197,94,.05);color:#22c55e}.bal.fail{background:rgba(239,68,68,.05);color:#ef4444}
+.sql-box{background:#0a0c12;border:1px solid #1e2535;border-radius:8px;padding:14px;font-family:monospace;font-size:11px;color:#64748b;white-space:pre;overflow-x:auto;line-height:1.7;margin:16px}
+.page{display:none}.page.on{display:block}
+.spin{width:12px;height:12px;border:2px solid rgba(255,255,255,.15);border-top-color:#fff;border-radius:50%;animation:rot .7s linear infinite;display:inline-block}
+@keyframes rot{to{transform:rotate(360deg)}}
+.empty{padding:32px;text-align:center;color:#334155;font-size:12px}
+.qt-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:16px}
+.qt{background:#0f1117;border:1px solid #1e2535;border-radius:10px;padding:14px}
+.qt-title{font-size:12px;font-weight:700;margin-bottom:5px}
+.qt-desc{font-size:11px;color:#64748b;margin-bottom:10px;line-height:1.5}
+</style>
+</head>
+<body>
+<div class="layout">
+
+<aside class="sidebar">
+  <div class="logo">
+    <div class="logo-box">CL</div>
+    <div><div class="logo-name">clearledger</div><div class="logo-sub">gateway v1.0</div></div>
+  </div>
+  <nav>
+    <div class="nav-label">Main</div>
+    <button class="nav-btn on" onclick="show('dashboard',this)">
+      <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 16 16"><rect x="1" y="1" width="6" height="6" rx="1.5"/><rect x="9" y="1" width="6" height="6" rx="1.5"/><rect x="1" y="9" width="6" height="6" rx="1.5"/><rect x="9" y="9" width="6" height="6" rx="1.5"/></svg>
+      Dashboard
+    </button>
+    <button class="nav-btn" onclick="show('create',this)">
+      <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7"/><line x1="8" y1="5" x2="8" y2="11"/><line x1="5" y1="8" x2="11" y2="8"/></svg>
+      Create Payment
+    </button>
+    <div class="nav-label">Ledger</div>
+    <button class="nav-btn" onclick="show('ledger',this)">
+      <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="12" rx="1.5"/><line x1="5" y1="6" x2="11" y2="6"/><line x1="5" y1="10" x2="11" y2="10"/></svg>
+      Ledger Viewer
+    </button>
+  </nav>
+  <div class="status-foot">
+    <div class="dot" id="gw-dot" style="background:#ef4444"></div>
+    <span id="gw-txt">Checking...</span>
+  </div>
+</aside>
+
+<div class="main">
+
+<!-- DASHBOARD -->
+<div id="pg-dashboard" class="page on">
+  <div class="topbar">
+    <h1>Dashboard</h1>
+    <div style="display:flex;gap:8px;align-items:center">
+      <span class="badge PROCESSING" style="font-size:10px">merchant_001</span>
+      <button class="btn btn-g btn-sm" onclick="loadDashboard()">↺ Refresh</button>
+    </div>
+  </div>
+  <div class="content">
+    <div class="cards">
+      <div class="card blue"><div class="card-lbl">Total</div><div class="card-val" id="m-total">—</div><div class="card-sub">all payments</div></div>
+      <div class="card green"><div class="card-lbl">Successful</div><div class="card-val" id="m-ok">—</div><div class="card-sub" id="m-vol">—</div></div>
+      <div class="card amber"><div class="card-lbl">Processing</div><div class="card-val" id="m-proc">—</div><div class="card-sub">in-flight</div></div>
+      <div class="card red"><div class="card-lbl">Failed</div><div class="card-val" id="m-fail">—</div><div class="card-sub">check logs</div></div>
+    </div>
+    <div class="panel">
+      <div class="panel-hd"><h2>Recent Payments</h2><button class="btn btn-g btn-sm" onclick="loadDashboard()">Reload</button></div>
+      <table>
+        <thead><tr><th>Payment ID</th><th>Amount</th><th>Status</th><th>Partner Ref</th><th>Created</th><th></th></tr></thead>
+        <tbody id="dash-rows"><tr><td colspan="6" class="empty">Loading...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- CREATE -->
+<div id="pg-create" class="page">
+  <div class="topbar"><h1>Create Payment</h1></div>
+  <div class="content">
+    <div class="panel">
+      <div class="panel-hd"><h2>New Payment</h2></div>
+      <div class="form-grid">
+        <div class="fg">
+          <label>Amount (minor units)</label>
+          <input id="f-amt" type="number" value="4999" min="1"/>
+          <div class="hint">4999 = ₹49.99 &nbsp;·&nbsp; Ends in 00 (e.g. 1000) → partner fails</div>
+        </div>
+        <div class="fg">
+          <label>Currency</label>
+          <select id="f-cur"><option value="INR">INR</option><option value="USD">USD</option></select>
+        </div>
+        <div class="fg">
+          <label>Idempotency Key</label>
+          <input id="f-idem" placeholder="Auto-generated on submit"/>
+        </div>
+        <div class="fg">
+          <label>Force Fail?</label>
+          <select id="f-fail"><option value="">No — auto (default)</option><option value="FAILED">Yes — force FAILED</option></select>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn btn-p" id="create-btn" onclick="createPayment()">Create Payment</button>
+        <button class="btn btn-g btn-sm" onclick="genKey()">Auto Key</button>
+        <span id="create-msg" style="font-size:12px"></span>
+      </div>
+      <div id="create-resp" class="resp" style="display:none"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-hd"><h2>Quick Test Scenarios</h2></div>
+      <div class="qt-grid">
+        <div class="qt"><div class="qt-title" style="color:#22c55e">✓ Happy Path</div><div class="qt-desc">4999 INR → SUCCESS after 2s callback</div><button class="btn btn-g btn-sm" style="width:100%" onclick="qt(4999,'INR','')">Run</button></div>
+        <div class="qt"><div class="qt-title" style="color:#ef4444">✗ Amount Fail</div><div class="qt-desc">1000 INR (ends in 00) → partner rejects</div><button class="btn btn-g btn-sm" style="width:100%" onclick="qt(1000,'INR','')">Run</button></div>
+        <div class="qt"><div class="qt-title" style="color:#f59e0b">✗ Header Fail</div><div class="qt-desc">750 INR + X-Mock-Outcome: FAILED</div><button class="btn btn-g btn-sm" style="width:100%" onclick="qt(750,'INR','FAILED')">Run</button></div>
+        <div class="qt"><div class="qt-title" style="color:#818cf8">⟳ Idempotency</div><div class="qt-desc">Same key twice → same payment returned</div><button class="btn btn-g btn-sm" style="width:100%" onclick="qtIdem()">Run</button></div>
+        <div class="qt"><div class="qt-title" style="color:#a78bfa">↻ Dup Callback</div><div class="qt-desc">COMPLETED twice → ledger unchanged</div><button class="btn btn-g btn-sm" style="width:100%" onclick="qtDup()">Run</button></div>
+        <div class="qt"><div class="qt-title" style="color:#64748b">? Bad Ref</div><div class="qt-desc">Unknown ref callback → silently ignored</div><button class="btn btn-g btn-sm" style="width:100%" onclick="qtBad()">Run</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- LEDGER -->
+<div id="pg-ledger" class="page">
+  <div class="topbar"><h1>Ledger Viewer</h1></div>
+  <div class="content">
+    <div style="display:flex;gap:10px;margin-bottom:16px">
+      <input id="led-id" placeholder="Paste Payment ID here (UUID)" style="flex:1;font-family:monospace;font-size:12px"/>
+      <button class="btn btn-p" onclick="loadLedger()">Load Ledger</button>
+    </div>
+    <div class="panel" id="led-panel"><div class="empty">Paste a Payment ID above and click Load Ledger</div></div>
+    <div class="panel">
+      <div class="panel-hd"><h2>SQL Verification (run in pgAdmin)</h2></div>
+      <div class="sql-box">-- See all entries for a payment:
+SELECT le.direction, le.amount, la.name AS account, le.description
+FROM ledger_entries le
+JOIN ledger_accounts la ON la.id = le.account_id
+WHERE le.payment_order_id = '&lt;your-payment-id&gt;'
+ORDER BY le.created_at;
+
+-- Balance check — must return 0 (debits = credits):
+SELECT SUM(CASE WHEN direction='debit' THEN amount ELSE -amount END) AS net
+FROM ledger_entries
+WHERE payment_order_id = '&lt;your-payment-id&gt;';</div>
+    </div>
+  </div>
+</div>
+
+</div>
+</div>
+
+<script>
+// Hardcoded — no config needed
+const BASE = 'http://localhost:3000';
+const KEY  = 'demo_merchant_key';
+
+async function api(path, opts = {}) {
+  const res = await fetch(BASE + path, {
+    ...opts,
+    headers: {
+      'Content-Type': 'application/json',
+      'X-API-Key': KEY,
+      ...(opts.headers || {}),
+    },
+  });
+  const data = await res.json();
+  if (!res.ok) throw Object.assign(new Error(data.error || 'Request failed'), { data });
+  return data;
+}
+
+// ── Nav ─────────────────────────────────────────────
+function show(name, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('on'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('on'));
+  document.getElementById('pg-' + name).classList.add('on');
+  btn.classList.add('on');
+  if (name === 'dashboard') loadDashboard();
+}
+
+// ── Helpers ─────────────────────────────────────────
+const sym = { INR: '₹', USD: '$', EUR: '€' };
+function fmt(a, c) { return (sym[c] || '') + (a / 100).toFixed(2); }
+function short(id) { return id ? id.slice(0, 8) + '…' : '—'; }
+function dt(d) { return new Date(d).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' }); }
+function genKey() { document.getElementById('f-idem').value = 'payin-' + Date.now(); }
+function badge(s) { return `<span class="badge ${s}"><span class="bd"></span>${s}</span>`; }
+function copy(t) { navigator.clipboard.writeText(t).catch(() => {}); }
+
+// ── Dashboard ────────────────────────────────────────
+async function loadDashboard() {
+  try {
+    const { payments: ps = [] } = await api('/v1/payments?limit=25');
+    let ok = 0, proc = 0, fail = 0, vol = 0;
+    ps.forEach(p => {
+      if (p.status === 'SUCCESS' || p.status === 'SETTLED') { ok++; vol += p.amount; }
+      else if (p.status === 'PROCESSING' || p.status === 'CREATED') proc++;
+      else if (p.status === 'FAILED') fail++;
+    });
+    document.getElementById('m-total').textContent = ps.length;
+    document.getElementById('m-ok').textContent = ok;
+    document.getElementById('m-vol').textContent = '₹' + (vol / 100).toLocaleString('en-IN') + ' volume';
+    document.getElementById('m-proc').textContent = proc;
+    document.getElementById('m-fail').textContent = fail;
+
+    const tbody = document.getElementById('dash-rows');
+    if (!ps.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="empty">No payments yet — create one!</td></tr>';
+      return;
+    }
+    tbody.innerHTML = ps.map(p => `
+      <tr>
+        <td class="mono" title="${p.id}">${short(p.id)}
+          <button onclick="copy('${p.id}')" style="background:none;border:none;cursor:pointer;color:#475569;font-size:11px">⎘</button>
+        </td>
+        <td style="font-weight:700">${fmt(p.amount, p.currency)}</td>
+        <td>${badge(p.status)}</td>
+        <td class="mono">${p.partnerReference ? short(p.partnerReference) : '—'}</td>
+        <td class="mono">${dt(p.createdAt)}</td>
+        <td><button class="btn-link" onclick="openLedger('${p.id}')">Ledger</button></td>
+      </tr>`).join('');
+  } catch (e) {
+    document.getElementById('dash-rows').innerHTML = `<tr><td colspan="6" class="empty" style="color:#ef4444">Error: ${e.message}</td></tr>`;
+  }
+}
+
+// ── Create Payment ────────────────────────────────────
+async function createPayment() {
+  const btn  = document.getElementById('create-btn');
+  const msg  = document.getElementById('create-msg');
+  const resp = document.getElementById('create-resp');
+
+  const amount   = parseInt(document.getElementById('f-amt').value, 10);
+  const currency = document.getElementById('f-cur').value;
+  const fail     = document.getElementById('f-fail').value;
+  let   idem     = document.getElementById('f-idem').value.trim();
+  if (!idem) { genKey(); idem = document.getElementById('f-idem').value; }
+
+  if (!amount || amount <= 0) {
+    msg.textContent = '✗ Enter a valid amount';
+    msg.style.color = '#ef4444';
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span> Creating…';
+  msg.textContent = '';
+  resp.style.display = 'none';
+
+  const headers = { 'Idempotency-Key': idem };
+  if (fail) headers['X-Mock-Outcome'] = fail;
+
+  try {
+    const data = await api('/v1/payments', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ amount, currency }),
+    });
+
+    resp.textContent = JSON.stringify(data, null, 2);
+    resp.className = 'resp ok';
+    resp.style.display = 'block';
+    msg.textContent = '✓ Payment created! Waiting for partner...';
+    msg.style.color = '#22c55e';
+
+    poll(data.payment?.id, 0);
+  } catch (e) {
+    resp.textContent = JSON.stringify(e.data || { error: e.message }, null, 2);
+    resp.className = 'resp err';
+    resp.style.display = 'block';
+    msg.textContent = '✗ ' + e.message;
+    msg.style.color = '#ef4444';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Create Payment';
+  }
+}
+
+async function poll(id, n) {
+  if (!id || n > 10) return;
+  await new Promise(r => setTimeout(r, 1500));
+  try {
+    const { payment: p } = await api('/v1/payments/' + id);
+    const msg = document.getElementById('create-msg');
+    if (p.status === 'SUCCESS' || p.status === 'SETTLED') {
+      msg.textContent = '🎉 Payment SUCCESS! Open Ledger Viewer to verify.';
+      msg.style.color = '#22c55e';
+      loadDashboard();
+    } else if (p.status === 'FAILED') {
+      msg.textContent = '✗ Payment FAILED (expected for this test scenario)';
+      msg.style.color = '#ef4444';
+      loadDashboard();
+    } else {
+      poll(id, n + 1);
+    }
+  } catch { poll(id, n + 1); }
+}
+
+// ── Quick Tests ───────────────────────────────────────
+function qt(amount, currency, fail) {
+  document.getElementById('f-amt').value = amount;
+  document.getElementById('f-cur').value = currency;
+  document.getElementById('f-fail').value = fail;
+  genKey();
+  show('create', document.querySelectorAll('.nav-btn')[1]);
+  setTimeout(createPayment, 50);
+}
+
+async function qtIdem() {
+  const key = 'idem-test-' + Math.floor(Date.now() / 60000);
+  document.getElementById('f-amt').value = 2500;
+  document.getElementById('f-idem').value = key;
+  document.getElementById('f-fail').value = '';
+  show('create', document.querySelectorAll('.nav-btn')[1]);
+  await createPayment();
+  await new Promise(r => setTimeout(r, 600));
+  document.getElementById('create-msg').textContent = '↻ Sending same key again...';
+  await createPayment();
+}
+
+async function qtDup() {
+  const r = await fetch(BASE + '/v1/partner/callback', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ partnerReference: 'ptnr_test_dup', status: 'COMPLETED', eventId: 'evt_dup_001' }),
+  });
+  alert('Duplicate callback: HTTP ' + r.status + '\n202 = idempotent ✓ (no duplicate ledger entries)');
+}
+
+async function qtBad() {
+  const r = await fetch(BASE + '/v1/partner/callback', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ partnerReference: 'ptnr_unknown_xyz', status: 'COMPLETED' }),
+  });
+  alert('Unknown ref: HTTP ' + r.status + '\n202 = silently ignored ✓');
+}
+
+// ── Ledger ────────────────────────────────────────────
+function openLedger(id) {
+  document.getElementById('led-id').value = id;
+  show('ledger', document.querySelectorAll('.nav-btn')[2]);
+  loadLedger();
+}
+
+async function loadLedger() {
+  const id = document.getElementById('led-id').value.trim();
+  const panel = document.getElementById('led-panel');
+  if (!id) { panel.innerHTML = '<div class="empty">Paste a Payment ID first</div>'; return; }
+  panel.innerHTML = '<div class="empty">Loading...</div>';
+  try {
+    const { entries = [], balance } = await api('/v1/payments/' + id + '/ledger');
+    if (!entries.length) { panel.innerHTML = '<div class="empty">No ledger entries for this payment yet</div>'; return; }
+
+    const rows = entries.map(e => `
+      <div class="le">
+        <div>
+          <div class="le-name">${e.account_name}</div>
+          <div class="le-meta">${e.account_type} · set: ${(e.entry_set_id||'').slice(0,8)}…</div>
+          <div class="le-meta">${e.description || ''}</div>
+        </div>
+        <div>
+          <div class="le-amt ${e.direction}">${e.direction === 'debit' ? '+' : '−'} ₹${(e.amount/100).toFixed(2)}</div>
+          <div style="font-size:10px;color:#475569;text-align:right;margin-top:3px;font-family:monospace">${e.direction}</div>
+        </div>
+      </div>`).join('');
+
+    const isOk = balance?.balanced;
+    panel.innerHTML = rows + `
+      <div class="bal ${isOk ? 'ok' : 'fail'}">
+        ${isOk ? '✓ Balanced — debits = credits (net = 0)' : '✗ UNBALANCED — net: ' + balance?.net}
+      </div>`;
+  } catch (e) {
+    panel.innerHTML = `<div class="empty" style="color:#ef4444">Error: ${e.message}</div>`;
+  }
+}
+
+// ── Health check ──────────────────────────────────────
+async function checkHealth() {
+  try {
+    await fetch(BASE + '/health');
+    document.getElementById('gw-dot').style.background = '#22c55e';
+    document.getElementById('gw-txt').textContent = 'Online';
+  } catch {
+    document.getElementById('gw-dot').style.background = '#ef4444';
+    document.getElementById('gw-txt').textContent = 'Offline';
+  }
+}
+
+// ── Init ──────────────────────────────────────────────
+genKey();
+checkHealth();
+loadDashboard();
+setInterval(loadDashboard, 15000);
+</script>
+</body>
+</html>

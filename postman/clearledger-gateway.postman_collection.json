@@ -1,0 +1,166 @@
+{
+  "info": {
+    "name": "clearledger-gateway",
+    "description": "Payment Gateway — Cash-In Assessment",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url",    "value": "http://localhost:3000" },
+    { "key": "api_key",     "value": "demo_merchant_key" },
+    { "key": "payment_id",  "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "url": "{{base_url}}/health"
+      }
+    },
+    {
+      "name": "1. Create Payment — Happy Path",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const r = pm.response.json();",
+              "pm.collectionVariables.set('payment_id', r.payment?.id ?? '');",
+              "pm.test('Status 201', () => pm.response.to.have.status(201));",
+              "pm.test('Has payment id', () => pm.expect(r.payment?.id).to.be.a('string'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type",    "value": "application/json" },
+          { "key": "X-API-Key",       "value": "{{api_key}}" },
+          { "key": "Idempotency-Key", "value": "payin-happy-{{$timestamp}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"amount\": 4999, \"currency\": \"INR\" }"
+        },
+        "url": "{{base_url}}/v1/payments"
+      }
+    },
+    {
+      "name": "2. Create Payment — Forced Fail (amount ends in 00)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type",    "value": "application/json" },
+          { "key": "X-API-Key",       "value": "{{api_key}}" },
+          { "key": "Idempotency-Key", "value": "payin-fail-{{$timestamp}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"amount\": 1000, \"currency\": \"INR\" }"
+        },
+        "url": "{{base_url}}/v1/payments"
+      }
+    },
+    {
+      "name": "3. Create Payment — Forced Fail (X-Mock-Outcome header)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type",    "value": "application/json" },
+          { "key": "X-API-Key",       "value": "{{api_key}}" },
+          { "key": "Idempotency-Key", "value": "payin-hdr-fail-{{$timestamp}}" },
+          { "key": "X-Mock-Outcome",  "value": "FAILED" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"amount\": 750, \"currency\": \"INR\" }"
+        },
+        "url": "{{base_url}}/v1/payments"
+      }
+    },
+    {
+      "name": "4. Create Payment — Idempotency (same key, same response)",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type",    "value": "application/json" },
+          { "key": "X-API-Key",       "value": "{{api_key}}" },
+          { "key": "Idempotency-Key", "value": "payin-idem-test-001" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{ \"amount\": 2500, \"currency\": \"INR\" }"
+        },
+        "url": "{{base_url}}/v1/payments"
+      }
+    },
+    {
+      "name": "5. Get Payment by ID",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "X-API-Key", "value": "{{api_key}}" }],
+        "url": "{{base_url}}/v1/payments/{{payment_id}}"
+      }
+    },
+    {
+      "name": "6. Get Payment — Ledger Entries",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const r = pm.response.json();",
+              "pm.test('Status 200', () => pm.response.to.have.status(200));",
+              "pm.test('Ledger balanced', () => pm.expect(r.balance?.balanced).to.be.true);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "X-API-Key", "value": "{{api_key}}" }],
+        "url": "{{base_url}}/v1/payments/{{payment_id}}/ledger"
+      }
+    },
+    {
+      "name": "7. List Payments",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "X-API-Key", "value": "{{api_key}}" }],
+        "url": {
+          "raw": "{{base_url}}/v1/payments?limit=10&offset=0",
+          "query": [
+            { "key": "limit",  "value": "10" },
+            { "key": "offset", "value": "0" }
+          ]
+        },
+        "url.raw": "{{base_url}}/v1/payments"
+      }
+    },
+    {
+      "name": "8. Manual Callback (COMPLETED)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"partnerReference\": \"REPLACE_WITH_PARTNER_REFERENCE\",\n  \"status\": \"COMPLETED\",\n  \"eventId\": \"evt_manual_001\"\n}"
+        },
+        "url": "{{base_url}}/v1/partner/callback"
+      }
+    },
+    {
+      "name": "9. Manual Callback — Duplicate (should be no-op)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"partnerReference\": \"REPLACE_WITH_PARTNER_REFERENCE\",\n  \"status\": \"COMPLETED\",\n  \"eventId\": \"evt_manual_001\"\n}"
+        },
+        "url": "{{base_url}}/v1/partner/callback"
+      }
+    }
+  ]
+}
